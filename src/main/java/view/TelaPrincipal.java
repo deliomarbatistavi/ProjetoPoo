@@ -28,6 +28,14 @@ public class TelaPrincipal extends Application {
 
         sair.setStyle("-fx-background-color: #b83e3e; -fx-text-fill: white; -fx-font-size: 16px;");
 
+        clientes.setOnAction(e -> new TelaCliente().abrir());
+
+        cardapio.setOnAction(e -> new TelaCardapio().abrir());
+
+        pedidos.setOnAction(e -> new TelaPedido().abrir());
+
+        pagamento.setOnAction(e -> new TelaPagamento().abrir());
+
         sair.setOnAction(e -> stage.close());
 
         VBox layout = new VBox(15);

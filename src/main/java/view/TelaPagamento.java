@@ -20,9 +20,7 @@ public class TelaPagamento {
                 pedido.isFinalizado()) {
 
             Alert alerta = new Alert(Alert.AlertType.WARNING);
-
             alerta.setContentText("Crie um novo pedido primeiro.");
-
             alerta.showAndWait();
 
             return;
@@ -32,13 +30,17 @@ public class TelaPagamento {
 
         Label titulo = new Label("Pagamento do pedido");
 
-        titulo.setStyle("-fx-font-size: 25px; -fx-text-fill: white;");
+        titulo.setStyle(
+                "-fx-font-size: 25px; -fx-text-fill: white;"
+        );
 
         Label total = new Label(
                 String.format("Total: R$ %.2f", pedido.getTotal())
         );
 
-        total.setStyle("-fx-font-size: 20px; -fx-text-fill: white;");
+        total.setStyle(
+                "-fx-font-size: 20px; -fx-text-fill: white;"
+        );
 
         ComboBox<String> pagamento = new ComboBox<>();
 
@@ -57,7 +59,9 @@ public class TelaPagamento {
 
         Label troco = new Label("Troco: R$ 0,00");
 
-        troco.setStyle("-fx-font-size: 18px; -fx-text-fill: white;");
+        troco.setStyle(
+                "-fx-font-size: 18px; -fx-text-fill: white;"
+        );
 
         Button finalizar = new Button("Finalizar pagamento");
         Button voltar = new Button("Voltar");
@@ -68,24 +72,80 @@ public class TelaPagamento {
         finalizar.setPrefWidth(280);
         voltar.setPrefWidth(280);
 
+        // Selecionar forma de pagamento
         pagamento.setOnAction(e -> {
 
-            recebido.setDisable(
-                    !"Dinheiro".equals(pagamento.getValue())
-            );
+            if ("Dinheiro".equals(pagamento.getValue())) {
+
+                recebido.setDisable(false);
+
+            } else {
+
+                recebido.setDisable(true);
+                recebido.clear();
+                troco.setText("Troco: R$ 0,00");
+            }
         });
 
+        // Calcular o troco automaticamente
+        recebido.textProperty().addListener((obs, antigo, novo) -> {
+
+            try {
+
+                double valor = Double.parseDouble(
+                        novo.replace(",", ".")
+                );
+
+                double valorTroco = valor - pedido.getTotal();
+
+                if (!Double.isFinite(valor) || valor < 0) {
+
+                    troco.setText("Valor inválido");
+
+                } else if (valorTroco >= 0) {
+
+                    troco.setText(String.format(
+                            "Troco: R$ %.2f", valorTroco
+                    ));
+
+                } else {
+
+                    troco.setText("Valor insuficiente");
+                }
+
+            } catch (NumberFormatException erro) {
+
+                troco.setText("Troco: R$ 0,00");
+            }
+        });
+
+        // Finalizar pagamento
         finalizar.setOnAction(e -> {
 
             try {
 
-                double valorRecebido = 0;
+                if (pagamento.getValue() == null) {
+
+                    throw new IllegalArgumentException(
+                            "Selecione a forma de pagamento."
+                    );
+                }
+
+                double valorRecebido = pedido.getTotal();
 
                 if ("Dinheiro".equals(pagamento.getValue())) {
 
                     valorRecebido = Double.parseDouble(
                             recebido.getText().replace(",", ".")
                     );
+
+                    if (!Double.isFinite(valorRecebido) ||
+                            valorRecebido < pedido.getTotal()) {
+
+                        throw new IllegalArgumentException(
+                                "Valor recebido insuficiente ou inválido."
+                        );
+                    }
                 }
 
                 pedido.finalizar(
@@ -98,7 +158,13 @@ public class TelaPagamento {
                         pedido.getTroco()
                 ));
 
-                Alert alerta = new Alert(Alert.AlertType.INFORMATION);
+                finalizar.setDisable(true);
+                recebido.setDisable(true);
+                pagamento.setDisable(true);
+
+                Alert alerta = new Alert(
+                        Alert.AlertType.INFORMATION
+                );
 
                 alerta.setContentText(
                         "Pedido finalizado com sucesso!"
@@ -106,14 +172,15 @@ public class TelaPagamento {
 
                 alerta.showAndWait();
 
-                finalizar.setDisable(true);
-
             } catch (Exception erro) {
 
-                Alert alerta = new Alert(Alert.AlertType.WARNING);
+                Alert alerta = new Alert(
+                        Alert.AlertType.WARNING
+                );
 
                 alerta.setContentText(
-                        "Não foi possível finalizar: " + erro.getMessage()
+                        "Não foi possível finalizar: " +
+                                erro.getMessage()
                 );
 
                 alerta.showAndWait();
