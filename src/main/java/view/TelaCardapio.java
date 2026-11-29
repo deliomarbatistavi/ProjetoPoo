@@ -1,5 +1,8 @@
 package view;
 
+import dados.Dados;
+import model.Produto;
+
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
@@ -13,28 +16,16 @@ public class TelaCardapio {
         Stage janela = new Stage();
 
         Label titulo = new Label("Cardápio do restaurante");
+        titulo.setStyle("-fx-font-size: 25px; -fx-text-fill: white;");
 
-        titulo.setStyle(
-                "-fx-font-size: 25px;" +
-                        "-fx-text-fill: white;"
-        );
+        ListView<Produto> produtos = new ListView<>();
 
-        ListView<String> produtos = new ListView<>();
-
-        produtos.getItems().addAll(
-                "X-Burger - R$ 18,00",
-                "X-Salada - R$ 20,00",
-                "X-Bacon - R$ 24,00",
-                "Batata frita - R$ 15,00",
-                "Refrigerante - R$ 6,00",
-                "Suco - R$ 8,00"
-        );
+        produtos.getItems().addAll(Dados.getProdutosDisponiveis());
 
         produtos.setMaxWidth(350);
         produtos.setPrefHeight(200);
 
         Button voltar = new Button("Voltar");
-
         voltar.setPrefWidth(350);
         voltar.setOnAction(e -> janela.close());
 

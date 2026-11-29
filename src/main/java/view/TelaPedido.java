@@ -1,6 +1,8 @@
-
 package view;
 
+import dados.Dados;
+import model.Cliente;
+import model.Produto;
 import Pepeu.pedido.Pedido;
 import Pepeu.pedido.ItemPedido;
 
@@ -9,6 +11,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Modality;
 
 public class TelaPedido {
 
@@ -16,25 +19,24 @@ public class TelaPedido {
 
     public void abrir() {
 
+        if (pedidoAtual.isFinalizado()) {
+            pedidoAtual = new Pedido();
+        }
+
         Stage janela = new Stage();
+        janela.initModality(Modality.APPLICATION_MODAL);
 
         Label titulo = new Label("Novo pedido");
         titulo.setStyle("-fx-font-size: 25px; -fx-text-fill: white;");
 
-        TextField cliente = new TextField();
-        cliente.setPromptText("Nome do cliente");
+        ComboBox<Cliente> cliente = new ComboBox<>();
 
-        ComboBox<String> produto = new ComboBox<>();
+        cliente.getItems().addAll(Dados.getClientesParaPedido());
+        cliente.setValue(Dados.CONSUMIDOR);
 
-        produto.getItems().addAll(
-                "X-Burger",
-                "X-Salada",
-                "X-Bacon",
-                "Batata frita",
-                "Refrigerante",
-                "Suco"
-        );
+        ComboBox<Produto> produto = new ComboBox<>();
 
+        produto.getItems().addAll(Dados.getProdutosDisponiveis());
         produto.setPromptText("Selecione o produto");
 
         TextField quantidade = new TextField();
@@ -43,7 +45,7 @@ public class TelaPedido {
         ComboBox<String> tipo = new ComboBox<>();
 
         tipo.getItems().addAll("Balcão", "Mesa", "Delivery");
-        tipo.setPromptText("Tipo de pedido");
+        tipo.setValue("Balcão");
 
         TextField mesa = new TextField();
         mesa.setPromptText("Número da mesa");
@@ -61,12 +63,17 @@ public class TelaPedido {
         endereco.setDisable(true);
         taxa.setDisable(true);
 
+        cliente.setOnAction(e -> {
+
+            if (cliente.getValue() != null) {
+                endereco.setText(cliente.getValue().getEndereco());
+            }
+        });
+
         tipo.setOnAction(e -> {
 
             mesa.setDisable(!"Mesa".equals(tipo.getValue()));
-
             endereco.setDisable(!"Delivery".equals(tipo.getValue()));
-
             taxa.setDisable(!"Delivery".equals(tipo.getValue()));
         });
 
@@ -75,62 +82,53 @@ public class TelaPedido {
         itens.setPrefHeight(120);
         itens.setMaxWidth(300);
 
-        Label total = new Label("Total: R$ 0,00");
-
+        Label total = new Label();
         total.setStyle("-fx-text-fill: white; -fx-font-size: 18px;");
+
+        atualizarItens(itens, total);
 
         Button adicionar = new Button("Adicionar item");
         Button remover = new Button("Remover item");
         Button finalizar = new Button("Ir para pagamento");
         Button voltar = new Button("Voltar");
 
-        if (pedidoAtual.isFinalizado()) {
-            pedidoAtual = new Pedido();
-        }
-
-        for (ItemPedido item : pedidoAtual.getItens()) {
-            itens.getItems().add(
-                    item.getQuantidade() + "x " + item.getNome()
-            );
-        }
-
-        total.setText(String.format(
-                "Subtotal: R$ %.2f",
-                pedidoAtual.calcularSubtotal()
-        ));
-
         adicionar.setOnAction(e -> {
 
             try {
 
-                String nomeProduto = produto.getValue();
+                Produto selecionado = produto.getValue();
+
+                if (selecionado == null) {
+
+                    mostrarAviso("Selecione um produto.");
+                    return;
+                }
 
                 int qtd = Integer.parseInt(quantidade.getText());
 
-                double preco = obterPreco(nomeProduto);
+                if (qtd <= 0) {
+
+                    mostrarAviso("Quantidade inválida.");
+                    return;
+                }
 
                 ItemPedido item = new ItemPedido(
-                        nomeProduto,
-                        preco,
+                        selecionado.getNome(),
+                        selecionado.getPreco(),
                         qtd,
                         observacao.getText()
                 );
 
                 pedidoAtual.adicionarItem(item);
 
-                itens.getItems().add(qtd + "x " + nomeProduto);
-
-                total.setText(String.format(
-                        "Subtotal: R$ %.2f",
-                        pedidoAtual.calcularSubtotal()
-                ));
+                atualizarItens(itens, total);
 
                 quantidade.clear();
                 observacao.clear();
 
             } catch (Exception erro) {
 
-                mostrarAviso("Selecione um produto e uma quantidade válida.");
+                mostrarAviso("Verifique os dados do produto.");
             }
         });
 
@@ -142,12 +140,11 @@ public class TelaPedido {
 
                 pedidoAtual.removerItem(indice);
 
-                itens.getItems().remove(indice);
+                atualizarItens(itens, total);
 
-                total.setText(String.format(
-                        "Subtotal: R$ %.2f",
-                        pedidoAtual.calcularSubtotal()
-                ));
+            } else {
+
+                mostrarAviso("Selecione um item.");
             }
         });
 
@@ -156,35 +153,61 @@ public class TelaPedido {
             try {
 
                 if (pedidoAtual.getItens().isEmpty()) {
+
                     mostrarAviso("Adicione pelo menos um produto.");
                     return;
                 }
 
-                pedidoAtual.setCliente(cliente.getText());
+                int numeroMesa = 0;
+                double valorTaxa = 0;
 
+                if ("Mesa".equals(tipo.getValue())) {
+
+                    numeroMesa = Integer.parseInt(mesa.getText());
+
+                    if (numeroMesa <= 0) {
+
+                        mostrarAviso("Número da mesa inválido.");
+                        return;
+                    }
+                }
+
+                if ("Delivery".equals(tipo.getValue())) {
+
+                    if (endereco.getText().isBlank()) {
+
+                        mostrarAviso("Informe o endereço.");
+                        return;
+                    }
+
+                    valorTaxa = Double.parseDouble(
+                            taxa.getText().replace(",", ".")
+                    );
+
+                    if (!Double.isFinite(valorTaxa) || valorTaxa < 0) {
+
+                        mostrarAviso("Taxa inválida.");
+                        return;
+                    }
+                }
+
+                pedidoAtual.setCliente(cliente.getValue().getNome());
                 pedidoAtual.setTipoPedido(tipo.getValue());
 
                 if ("Mesa".equals(tipo.getValue())) {
 
-                    pedidoAtual.setNumeroMesa(
-                            Integer.parseInt(mesa.getText())
-                    );
+                    pedidoAtual.setNumeroMesa(numeroMesa);
                 }
 
                 if ("Delivery".equals(tipo.getValue())) {
 
                     pedidoAtual.setEnderecoEntrega(endereco.getText());
-
-                    pedidoAtual.setTaxaEntrega(
-                            Double.parseDouble(
-                                    taxa.getText().replace(",", ".")
-                            )
-                    );
+                    pedidoAtual.setTaxaEntrega(valorTaxa);
                 }
 
-                new TelaPagamento().abrir();
-
                 janela.close();
+
+                new TelaPagamento().abrir();
 
             } catch (Exception erro) {
 
@@ -194,7 +217,7 @@ public class TelaPedido {
 
         voltar.setOnAction(e -> janela.close());
 
-        cliente.setMaxWidth(300);
+        cliente.setPrefWidth(300);
         produto.setPrefWidth(300);
         quantidade.setMaxWidth(300);
         tipo.setPrefWidth(300);
@@ -211,7 +234,6 @@ public class TelaPedido {
         VBox layout = new VBox(10);
 
         layout.setAlignment(Pos.CENTER);
-
         layout.setStyle("-fx-background-color: #20252d;");
 
         layout.getChildren().addAll(
@@ -233,37 +255,33 @@ public class TelaPedido {
         );
 
         janela.setTitle("Pedidos");
-
         janela.setScene(new Scene(layout, 600, 720));
-
         janela.show();
     }
 
-    private double obterPreco(String produto) {
+    private void atualizarItens(ListView<String> itens, Label total) {
 
-        if ("X-Burger".equals(produto)) {
-            return 18.00;
-        } else if ("X-Salada".equals(produto)) {
-            return 20.00;
-        } else if ("X-Bacon".equals(produto)) {
-            return 24.00;
-        } else if ("Batata frita".equals(produto)) {
-            return 15.00;
-        } else if ("Refrigerante".equals(produto)) {
-            return 6.00;
-        } else if ("Suco".equals(produto)) {
-            return 8.00;
+        itens.getItems().clear();
+
+        for (ItemPedido item : pedidoAtual.getItens()) {
+
+            itens.getItems().add(
+                    item.getQuantidade() + "x " +
+                            item.getNome() + " - R$ " +
+                            String.format("%.2f", item.getSubtotal())
+            );
         }
 
-        throw new IllegalArgumentException("Produto inválido");
+        total.setText(String.format(
+                "Subtotal: R$ %.2f",
+                pedidoAtual.calcularSubtotal()
+        ));
     }
 
     private void mostrarAviso(String mensagem) {
 
         Alert alerta = new Alert(Alert.AlertType.WARNING);
-
         alerta.setContentText(mensagem);
-
         alerta.showAndWait();
     }
 }

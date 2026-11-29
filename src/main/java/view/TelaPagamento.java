@@ -1,6 +1,6 @@
-
 package view;
 
+import dados.Dados;
 import Pepeu.pedido.Pedido;
 
 import javafx.geometry.Pos;
@@ -8,6 +8,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Modality;
 
 public class TelaPagamento {
 
@@ -19,37 +20,25 @@ public class TelaPagamento {
                 pedido.getTipoPedido() == null ||
                 pedido.isFinalizado()) {
 
-            Alert alerta = new Alert(Alert.AlertType.WARNING);
-            alerta.setContentText("Crie um novo pedido primeiro.");
-            alerta.showAndWait();
-
+            mostrarAviso("Crie um novo pedido primeiro.");
             return;
         }
 
         Stage janela = new Stage();
+        janela.initModality(Modality.APPLICATION_MODAL);
 
         Label titulo = new Label("Pagamento do pedido");
-
-        titulo.setStyle(
-                "-fx-font-size: 25px; -fx-text-fill: white;"
-        );
+        titulo.setStyle("-fx-font-size: 25px; -fx-text-fill: white;");
 
         Label total = new Label(
                 String.format("Total: R$ %.2f", pedido.getTotal())
         );
 
-        total.setStyle(
-                "-fx-font-size: 20px; -fx-text-fill: white;"
-        );
+        total.setStyle("-fx-font-size: 20px; -fx-text-fill: white;");
 
         ComboBox<String> pagamento = new ComboBox<>();
 
-        pagamento.getItems().addAll(
-                "Dinheiro",
-                "Pix",
-                "Cartão"
-        );
-
+        pagamento.getItems().addAll("Dinheiro", "Pix", "Cartão");
         pagamento.setPromptText("Forma de pagamento");
 
         TextField recebido = new TextField();
@@ -59,20 +48,16 @@ public class TelaPagamento {
 
         Label troco = new Label("Troco: R$ 0,00");
 
-        troco.setStyle(
-                "-fx-font-size: 18px; -fx-text-fill: white;"
-        );
+        troco.setStyle("-fx-font-size: 18px; -fx-text-fill: white;");
 
         Button finalizar = new Button("Finalizar pagamento");
         Button voltar = new Button("Voltar");
 
         pagamento.setPrefWidth(280);
         recebido.setMaxWidth(280);
-
         finalizar.setPrefWidth(280);
         voltar.setPrefWidth(280);
 
-        // Selecionar forma de pagamento
         pagamento.setOnAction(e -> {
 
             if ("Dinheiro".equals(pagamento.getValue())) {
@@ -87,7 +72,6 @@ public class TelaPagamento {
             }
         });
 
-        // Calcular o troco automaticamente
         recebido.textProperty().addListener((obs, antigo, novo) -> {
 
             try {
@@ -119,16 +103,14 @@ public class TelaPagamento {
             }
         });
 
-        // Finalizar pagamento
         finalizar.setOnAction(e -> {
 
             try {
 
                 if (pagamento.getValue() == null) {
 
-                    throw new IllegalArgumentException(
-                            "Selecione a forma de pagamento."
-                    );
+                    mostrarAviso("Selecione a forma de pagamento.");
+                    return;
                 }
 
                 double valorRecebido = pedido.getTotal();
@@ -142,9 +124,8 @@ public class TelaPagamento {
                     if (!Double.isFinite(valorRecebido) ||
                             valorRecebido < pedido.getTotal()) {
 
-                        throw new IllegalArgumentException(
-                                "Valor recebido insuficiente ou inválido."
-                        );
+                        mostrarAviso("Valor recebido insuficiente.");
+                        return;
                     }
                 }
 
@@ -153,37 +134,35 @@ public class TelaPagamento {
                         valorRecebido
                 );
 
+                Dados.adicionarPedido(pedido);
+
+                int numero = Dados.gerarNumeroPedido();
+
                 troco.setText(String.format(
-                        "Troco: R$ %.2f",
-                        pedido.getTroco()
+                        "Troco: R$ %.2f", pedido.getTroco()
                 ));
 
                 finalizar.setDisable(true);
                 recebido.setDisable(true);
                 pagamento.setDisable(true);
 
-                Alert alerta = new Alert(
-                        Alert.AlertType.INFORMATION
-                );
+                Alert alerta = new Alert(Alert.AlertType.INFORMATION);
+
+                alerta.setTitle("Pedido finalizado");
+                alerta.setHeaderText("Pedido número " + numero);
 
                 alerta.setContentText(
-                        "Pedido finalizado com sucesso!"
+                        "Cliente: " + pedido.getCliente() +
+                                "\nPagamento: " + pagamento.getValue() +
+                                "\nTotal: R$ " + String.format("%.2f", pedido.getTotal()) +
+                                "\nTroco: R$ " + String.format("%.2f", pedido.getTroco())
                 );
 
                 alerta.showAndWait();
 
             } catch (Exception erro) {
 
-                Alert alerta = new Alert(
-                        Alert.AlertType.WARNING
-                );
-
-                alerta.setContentText(
-                        "Não foi possível finalizar: " +
-                                erro.getMessage()
-                );
-
-                alerta.showAndWait();
+                mostrarAviso("Erro: " + erro.getMessage());
             }
         });
 
@@ -192,7 +171,6 @@ public class TelaPagamento {
         VBox layout = new VBox(15);
 
         layout.setAlignment(Pos.CENTER);
-
         layout.setStyle("-fx-background-color: #20252d;");
 
         layout.getChildren().addAll(
@@ -206,9 +184,14 @@ public class TelaPagamento {
         );
 
         janela.setTitle("Pagamento");
-
         janela.setScene(new Scene(layout, 600, 450));
-
         janela.show();
+    }
+
+    private void mostrarAviso(String mensagem) {
+
+        Alert alerta = new Alert(Alert.AlertType.WARNING);
+        alerta.setContentText(mensagem);
+        alerta.showAndWait();
     }
 }

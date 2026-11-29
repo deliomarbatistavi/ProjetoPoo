@@ -1,9 +1,7 @@
-
 package view;
 
+import dados.Dados;
 import model.Cliente;
-
-import java.util.ArrayList;
 
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -13,14 +11,11 @@ import javafx.stage.Stage;
 
 public class TelaCliente {
 
-    private static ArrayList<Cliente> clientes = new ArrayList<>();
-
     public void abrir() {
 
         Stage janela = new Stage();
 
         Label titulo = new Label("Cadastro de clientes");
-
         titulo.setStyle("-fx-font-size: 25px; -fx-text-fill: white;");
 
         TextField nome = new TextField();
@@ -35,17 +30,14 @@ public class TelaCliente {
         TextField telefone = new TextField();
         telefone.setPromptText("Telefone");
 
-        ListView<String> lista = new ListView<>();
+        TextField endereco = new TextField();
+        endereco.setPromptText("Endereço");
 
+        ListView<Cliente> lista = new ListView<>();
+
+        lista.getItems().addAll(Dados.getClientes());
         lista.setMaxWidth(300);
         lista.setPrefHeight(130);
-
-        for (Cliente cliente : clientes) {
-
-            lista.getItems().add(
-                    cliente.getNome() + " - " + cliente.getCpf()
-            );
-        }
 
         Button cadastrar = new Button("Cadastrar");
         Button remover = new Button("Remover cliente");
@@ -53,54 +45,57 @@ public class TelaCliente {
 
         cadastrar.setOnAction(e -> {
 
-            if (nome.getText().isEmpty() ||
-                    cpf.getText().isEmpty() ||
-                    email.getText().isEmpty() ||
-                    telefone.getText().isEmpty()) {
+            if (nome.getText().isBlank() ||
+                    cpf.getText().isBlank() ||
+                    email.getText().isBlank() ||
+                    telefone.getText().isBlank() ||
+                    endereco.getText().isBlank()) {
 
-                Alert alerta = new Alert(Alert.AlertType.WARNING);
-
-                alerta.setContentText("Preencha todos os campos!");
-
-                alerta.showAndWait();
-
-            } else {
-
-                Cliente cliente = new Cliente(
-                        nome.getText(),
-                        cpf.getText(),
-                        email.getText(),
-                        telefone.getText()
-                );
-
-                clientes.add(cliente);
-
-                lista.getItems().add(
-                        cliente.getNome() + " - " + cliente.getCpf()
-                );
-
-                nome.clear();
-                cpf.clear();
-                email.clear();
-                telefone.clear();
-
-                Alert alerta = new Alert(Alert.AlertType.INFORMATION);
-
-                alerta.setContentText("Cliente cadastrado!");
-
-                alerta.showAndWait();
+                mostrarAviso("Preencha todos os campos!");
+                return;
             }
+
+            if (Dados.buscarClientePorCpf(cpf.getText()) != null) {
+
+                mostrarAviso("CPF já cadastrado!");
+                return;
+            }
+
+            Cliente cliente = new Cliente(
+                    nome.getText(),
+                    cpf.getText(),
+                    telefone.getText(),
+                    email.getText(),
+                    endereco.getText()
+            );
+
+            Dados.adicionarCliente(cliente);
+
+            lista.getItems().add(cliente);
+
+            nome.clear();
+            cpf.clear();
+            email.clear();
+            telefone.clear();
+            endereco.clear();
+
+            mostrarAviso("Cliente cadastrado com sucesso!");
         });
 
         remover.setOnAction(e -> {
 
-            int indice = lista.getSelectionModel().getSelectedIndex();
+            Cliente cliente = lista.getSelectionModel().getSelectedItem();
 
-            if (indice >= 0) {
+            if (cliente != null) {
 
-                clientes.remove(indice);
+                Dados.removerCliente(cliente);
+                lista.getItems().remove(cliente);
 
-                lista.getItems().remove(indice);
+                mostrarAviso("Cliente removido!");
+
+            } else {
+
+                mostrarAviso("Selecione um cliente.");
             }
         });
 
@@ -110,6 +105,7 @@ public class TelaCliente {
         cpf.setMaxWidth(300);
         email.setMaxWidth(300);
         telefone.setMaxWidth(300);
+        endereco.setMaxWidth(300);
 
         cadastrar.setPrefWidth(300);
         remover.setPrefWidth(300);
@@ -118,7 +114,6 @@ public class TelaCliente {
         VBox layout = new VBox(12);
 
         layout.setAlignment(Pos.CENTER);
-
         layout.setStyle("-fx-background-color: #20252d;");
 
         layout.getChildren().addAll(
@@ -127,6 +122,7 @@ public class TelaCliente {
                 cpf,
                 email,
                 telefone,
+                endereco,
                 cadastrar,
                 lista,
                 remover,
@@ -134,9 +130,14 @@ public class TelaCliente {
         );
 
         janela.setTitle("Clientes");
-
-        janela.setScene(new Scene(layout, 600, 550));
-
+        janela.setScene(new Scene(layout, 600, 600));
         janela.show();
+    }
+
+    private void mostrarAviso(String mensagem) {
+
+        Alert alerta = new Alert(Alert.AlertType.INFORMATION);
+        alerta.setContentText(mensagem);
+        alerta.showAndWait();
     }
 }
